@@ -7,6 +7,9 @@
  * @version $Id: lat9 2025 Oct 01 Modified in v2.2.0 $
  * @since ZC v1.3.0
  */
+use Zencart\FileSystem\FileSystem;
+use Zencart\ResourceLoaders\ModuleFinder;
+
 class freeshippingprooptions extends ZenShipping
 {
     public function __construct()
@@ -62,13 +65,6 @@ class freeshippingprooptions extends ZenShipping
      */
     protected function checkForFreeOptions()
     {
-        if (!empty($_SESSION['cc_id'])
-            && defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_DISALLOW_COUPONS')
-            && MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_DISALLOW_COUPONS === 'True') {
-            $this->enabled = false;
-            return;
-        }
-
         // -----
         // Convert each of the min/max configured values into their floating-point equivalent.
         //
@@ -119,6 +115,16 @@ class freeshippingprooptions extends ZenShipping
         //
         if ($freeshippingprooptions_total === true) {
             $cart_total = $cart->show_total();
+            if (!empty($_SESSION['cc_id'])
+                && defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_DISALLOW_COUPONS')
+                && MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_DISALLOW_COUPONS === 'True') {
+                $discount = $this->getMerchandiseCouponDiscount();
+                if ($discount > 0) {
+                    global $currencies;
+                    $decimals = $currencies !== null ? $currencies->get_decimal_places($_SESSION['currency']) : 2;
+                    $cart_total = max(0, zen_round($cart_total - $discount, $decimals));
+                }
+            }
             if ($total_min != 0 && $total_max != 0) {
                 $freeshippingprooptions_total = ($cart_total >= $total_min && $cart_total <= $total_max);
             } elseif ($total_min != 0) {
@@ -173,6 +179,63 @@ class freeshippingprooptions extends ZenShipping
         }
     }
 
+    protected function getMerchandiseCouponDiscount(): float
+    {
+        global $installedPlugins, $languageLoader, $order;
+
+        if (!defined('MODULE_ORDER_TOTAL_INSTALLED')
+            || !in_array('ot_coupon.php', explode(';', MODULE_ORDER_TOTAL_INSTALLED), true)) {
+            return 0.0;
+        }
+
+        if (!class_exists('ot_coupon', false)) {
+            if (!$languageLoader->loadModuleLanguageFile('ot_coupon.php', 'order_total')) {
+                return 0.0;
+            }
+            $finder = new ModuleFinder('order_total', new FileSystem());
+            $modules = $finder->findFromFilesystem($installedPlugins);
+            if (!isset($modules['ot_coupon.php'])) {
+                return 0.0;
+            }
+            require_once DIR_FS_CATALOG . $modules['ot_coupon.php'] . 'ot_coupon.php';
+        }
+
+        // Feed Zen Cart's coupon calculation the full merchandise cart with zero shipping.
+        // The shipping estimate can run before checkout has populated an order.
+        $cart = $_SESSION['cart'];
+        $merchandise_total = $cart->show_total();
+        $tax_groups = [];
+        foreach ($cart->get_products() as $product) {
+            $tax_class = $product['tax_class_id'];
+            $tax_description = zen_get_tax_description($tax_class);
+            $line_total = $product['final_price'] * $product['quantity'] + $product['onetime_charges'];
+            $tax_groups[$tax_description] = ($tax_groups[$tax_description] ?? 0)
+                + zen_calculate_tax($line_total, zen_get_tax_rate($tax_class));
+        }
+        $tax = array_sum($tax_groups);
+
+        $original_order = $order;
+        $coupon_order = is_object($order) ? clone $order : new stdClass();
+        $coupon_order->info = array_replace($coupon_order->info ?? [], [
+            'subtotal' => $merchandise_total,
+            'total' => $merchandise_total + (DISPLAY_PRICE_WITH_TAX === 'true' ? 0 : $tax),
+            'tax' => $tax,
+            'tax_groups' => $tax_groups,
+            'shipping_cost' => 0,
+            'shipping_tax' => 0,
+        ]);
+
+        $coupon = new ot_coupon();
+        try {
+            $order = $coupon_order;
+            $deductions = $coupon->calculate_deductions();
+        } finally {
+            $order = $original_order;
+        }
+
+        return (float)($deductions['total'] ?? 0);
+    }
+
     // -----
     // Return the "Free Options" quote, as requested.
     //
@@ -224,8 +287,10 @@ class freeshippingprooptions extends ZenShipping
                     || !defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_EXCLUDE_GIFTS')
                     || !defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_DISALLOW_COUPONS')
                     || $db->Execute("SELECT configuration_key FROM " . TABLE_CONFIGURATION . "
-                        WHERE configuration_key = 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_EXCLUDE_GIFTS'
-                          AND configuration_title = 'Exclude Gift Certificates'")->RecordCount())) {
+                        WHERE (configuration_key = 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_EXCLUDE_GIFTS'
+                               AND configuration_title = 'Exclude Gift Certificates')
+                           OR (configuration_key = 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_DISALLOW_COUPONS'
+                               AND configuration_title = 'Disallow Coupons')")->RecordCount())) {
                 $this->installTriggerSettings();
             }
         }
@@ -286,8 +351,8 @@ See: freeshipper<br><br>Do you want to offer per freeshippingprooptions rate shi
                 'Enter the category ID to exclude when Exclude Category Products is True. Enter 0 to leave category filtering off.', '6', '0', NULL, now()),
             ('Exclude Category Products', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_EXCLUDE_GIFTS', 'False',
                 'Exclude every product in the specified category and its subcategories from the free-shipping order total, weight, and item count. This applies to all product types.', '6', '0', 'zen_cfg_select_option(array(\'True\', \'False\'), ', now()),
-            ('Disallow Coupons', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_DISALLOW_COUPONS', 'False',
-                'True hides this shipping method while a discount coupon is applied, even when the cart meets a trigger. False lets customers combine a discount coupon with free shipping and checks the order total before the coupon discount.', '6', '0', 'zen_cfg_select_option(array(\'True\', \'False\'), ', now())
+            ('Deduct Coupon Discounts', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_DISALLOW_COUPONS', 'False',
+                'True deducts the applied merchandise coupon discount before checking the free-shipping order total. False checks the order total before the coupon discount. Weight and item count are independent triggers.', '6', '0', 'zen_cfg_select_option(array(\'True\', \'False\'), ', now())
             ON DUPLICATE KEY UPDATE configuration_title = VALUES(configuration_title),
                 configuration_description = VALUES(configuration_description)");
     }
