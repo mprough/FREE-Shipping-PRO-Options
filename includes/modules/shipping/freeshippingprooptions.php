@@ -62,8 +62,13 @@ class freeshippingprooptions extends ZenShipping
      */
     protected function checkForFreeOptions()
     {
-        global $order;
-        
+        if (!empty($_SESSION['cc_id'])
+            && defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_DISALLOW_COUPONS')
+            && MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_DISALLOW_COUPONS === 'True') {
+            $this->enabled = false;
+            return;
+        }
+
         // -----
         // Convert each of the min/max configured values into their floating-point equivalent.
         //
@@ -88,11 +93,32 @@ class freeshippingprooptions extends ZenShipping
             return;
         }
 
+        $cart = $_SESSION['cart'];
+        $category_number = defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_CATEGORY_NUMBER')
+            ? (int)MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_CATEGORY_NUMBER : 0;
+        $exclude_gifts = defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_EXCLUDE_GIFTS')
+            && MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_EXCLUDE_GIFTS === 'True';
+
+        if ($exclude_gifts && $category_number > 0) {
+            // Reuse Zen Cart's calculations on the qualifying lines without changing the shopper's cart.
+            $cart = clone $cart;
+            foreach (array_keys($cart->contents ?? []) as $uprid) {
+                if (zen_product_in_category((int)zen_get_prid($uprid), $category_number)) {
+                    unset($cart->contents[$uprid]);
+                }
+            }
+
+            if (empty($cart->contents)) {
+                $this->enabled = false;
+                return;
+            }
+        }
+
         // -----
         // If freeshippingprooptions on the order's total is requested ...
         //
         if ($freeshippingprooptions_total === true) {
-            $cart_total = $_SESSION['cart']->show_total();
+            $cart_total = $cart->show_total();
             if ($total_min != 0 && $total_max != 0) {
                 $freeshippingprooptions_total = ($cart_total >= $total_min && $cart_total <= $total_max);
             } elseif ($total_min != 0) {
@@ -107,7 +133,7 @@ class freeshippingprooptions extends ZenShipping
         // If freeshippingprooptions on the order's weight is requested ...
         //
         if ($freeshippingprooptions_weight === true) {
-            $order_weight = round($_SESSION['cart']->show_weight(), 9);
+            $order_weight = round($cart->show_weight(), 9);
             if ($weight_min != 0 && $weight_max != 0) {
                 $freeshippingprooptions_weight = ($order_weight >= $weight_min && $order_weight <= $weight_max);
             } elseif ($weight_min != 0) {
@@ -122,7 +148,7 @@ class freeshippingprooptions extends ZenShipping
         // If freeshippingprooptions on the order's number of items is requested ...
         //
         if ($freeshippingprooptions_items === true) {
-            $num_items = $_SESSION['cart']->count_contents();
+            $num_items = $cart->count_contents();
             if ($items_min != 0 && $items_max != 0) {
                 $freeshippingprooptions_items = ($num_items >= $items_min && $num_items <= $items_max);
             } elseif ($items_min != 0) {
@@ -193,6 +219,12 @@ class freeshippingprooptions extends ZenShipping
         if (!isset($this->_check)) {
             $check_query = $db->Execute("SELECT configuration_value FROM " . TABLE_CONFIGURATION . " WHERE configuration_key = 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_STATUS'");
             $this->_check = $check_query->RecordCount();
+            if ($this->_check && IS_ADMIN_FLAG === true
+                && (!defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_CATEGORY_NUMBER')
+                    || !defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_EXCLUDE_GIFTS')
+                    || !defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_DISALLOW_COUPONS'))) {
+                $this->installTriggerSettings();
+            }
         }
         return $this->_check;
     }
@@ -236,6 +268,24 @@ See: freeshipper<br><br>Do you want to offer per freeshippingprooptions rate shi
         $db->Execute("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_title, configuration_key, configuration_value, configuration_description, configuration_group_id, sort_order, set_function, date_added) VALUES ('Tax Basis', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TAX_BASIS', 'Shipping', 'On what basis is Shipping Tax calculated. Options are<br>Shipping - Based on customers Shipping Address<br>Billing Based on customers Billing address<br>Store - Based on Store address if Billing/Shipping Zone equals Store zone', '6', '0', 'zen_cfg_select_option(array(\'Shipping\', \'Billing\', \'Store\'), ', now())");
         $db->Execute("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_title, configuration_key, configuration_value, configuration_description, configuration_group_id, sort_order, use_function, set_function, date_added) VALUES ('Shipping Zone', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_ZONE', '0', 'If a zone is selected, only enable this shipping method for that zone.', '6', '0', 'zen_get_zone_class_title', 'zen_cfg_pull_down_zone_classes(', now())");
         $db->Execute("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_title, configuration_key, configuration_value, configuration_description, configuration_group_id, sort_order, date_added) VALUES ('Sort Order', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_SORT_ORDER', '0', 'Sort order of display.', '6', '0', now())");
+
+        $this->installTriggerSettings();
+    }
+
+    protected function installTriggerSettings(): void
+    {
+        global $db;
+
+        $db->Execute("INSERT INTO " . TABLE_CONFIGURATION . "
+            (configuration_title, configuration_key, configuration_value, configuration_description, configuration_group_id, sort_order, set_function, date_added)
+            VALUES
+            ('Category Number', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_CATEGORY_NUMBER', '0',
+                'Enter the gift certificate category ID. Used when Exclude Gift Certificates is True.', '6', '0', NULL, now()),
+            ('Exclude Gift Certificates', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_EXCLUDE_GIFTS', 'False',
+                'Exclude all products in the configured Category Number and its subcategories from the order total, weight, and item count used for free shipping.', '6', '0', 'zen_cfg_select_option(array(\'True\', \'False\'), ', now()),
+            ('Disallow Coupons', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_DISALLOW_COUPONS', 'False',
+                'Hide this shipping method while a discount coupon is applied to the cart.', '6', '0', 'zen_cfg_select_option(array(\'True\', \'False\'), ', now())
+            ON DUPLICATE KEY UPDATE configuration_key = configuration_key");
     }
 
     /**
@@ -261,6 +311,9 @@ See: freeshipper<br><br>Do you want to offer per freeshippingprooptions rate shi
             'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_WEIGHT_MAX',
             'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_ITEMS_MIN',
             'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_ITEMS_MAX',
+            'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_CATEGORY_NUMBER',
+            'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_EXCLUDE_GIFTS',
+            'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_DISALLOW_COUPONS',
             'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TAX_CLASS',
             'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TAX_BASIS',
             'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_ZONE',
