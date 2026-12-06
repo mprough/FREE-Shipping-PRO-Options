@@ -222,7 +222,10 @@ class freeshippingprooptions extends ZenShipping
             if ($this->_check && IS_ADMIN_FLAG === true
                 && (!defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_CATEGORY_NUMBER')
                     || !defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_EXCLUDE_GIFTS')
-                    || !defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_DISALLOW_COUPONS'))) {
+                    || !defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_DISALLOW_COUPONS')
+                    || $db->Execute("SELECT configuration_key FROM " . TABLE_CONFIGURATION . "
+                        WHERE configuration_key = 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_EXCLUDE_GIFTS'
+                          AND configuration_title = 'Exclude Gift Certificates'")->RecordCount())) {
                 $this->installTriggerSettings();
             }
         }
@@ -280,12 +283,13 @@ See: freeshipper<br><br>Do you want to offer per freeshippingprooptions rate shi
             (configuration_title, configuration_key, configuration_value, configuration_description, configuration_group_id, sort_order, set_function, date_added)
             VALUES
             ('Category Number', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_CATEGORY_NUMBER', '0',
-                'Enter the gift certificate category ID. Used when Exclude Gift Certificates is True.', '6', '0', NULL, now()),
-            ('Exclude Gift Certificates', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_EXCLUDE_GIFTS', 'False',
-                'Exclude all products in the configured Category Number and its subcategories from the order total, weight, and item count used for free shipping.', '6', '0', 'zen_cfg_select_option(array(\'True\', \'False\'), ', now()),
+                'Enter the category ID to exclude when Exclude Category Products is True. Enter 0 to leave category filtering off.', '6', '0', NULL, now()),
+            ('Exclude Category Products', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_EXCLUDE_GIFTS', 'False',
+                'Exclude every product in the specified category and its subcategories from the free-shipping order total, weight, and item count. This applies to all product types.', '6', '0', 'zen_cfg_select_option(array(\'True\', \'False\'), ', now()),
             ('Disallow Coupons', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_DISALLOW_COUPONS', 'False',
-                'Hide this shipping method while a discount coupon is applied to the cart.', '6', '0', 'zen_cfg_select_option(array(\'True\', \'False\'), ', now())
-            ON DUPLICATE KEY UPDATE configuration_key = configuration_key");
+                'True hides this shipping method while a discount coupon is applied, even when the cart meets a trigger. False lets customers combine a discount coupon with free shipping and checks the order total before the coupon discount.', '6', '0', 'zen_cfg_select_option(array(\'True\', \'False\'), ', now())
+            ON DUPLICATE KEY UPDATE configuration_title = VALUES(configuration_title),
+                configuration_description = VALUES(configuration_description)");
     }
 
     /**
