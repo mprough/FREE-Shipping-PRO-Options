@@ -4,7 +4,7 @@ Version: 1.0.1
 
 ## Installation
 
-[free-shipping-pro-options-v1.0.1.zip](https://github.com/mprough/FREE-Shipping-PRO-Options/releases/download/v1.0.1/free-shipping-pro-options-v1.0.1.zip)
+The install package for this version is `free-shipping-pro-options-v1.0.1.zip`. [GitHub releases](https://github.com/mprough/FREE-Shipping-PRO-Options/releases)
 
 1. Extract `free-shipping-pro-options-v1.0.1.zip` on your computer.
 2. Upload its `includes/` contents into the matching `includes/` directory at your **storefront** root. If your store lives in `/shop/`, use `/shop/includes/`. Merge the directory tree and keep the relative paths.
