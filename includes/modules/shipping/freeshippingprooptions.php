@@ -4,14 +4,20 @@
  * @copyright Copyright 2003-2025 Zen Cart Development Team
  * @copyright Portions Copyright 2003 osCommerce
  * @license http://www.zen-cart.com/license/2_0.txt GNU Public License V2.0
- * @version $Id: lat9 2025 Oct 01 Modified in v2.2.0 $
- * @since ZC v1.3.0
+ * @copyright Copyright 2026 PRO-Webs, Inc.
+ * @version 1.0.0
  */
 use Zencart\FileSystem\FileSystem;
 use Zencart\ResourceLoaders\ModuleFinder;
 
+if (!defined('IS_ADMIN_FLAG')) {
+    exit;
+}
+
 class freeshippingprooptions extends ZenShipping
 {
+    public const VERSION = '1.0.0';
+
     private float $remainingSubtotal = 0.0;
 
     public function __construct()
@@ -20,20 +26,17 @@ class freeshippingprooptions extends ZenShipping
         $this->title = MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TEXT_TITLE;
         $this->description = MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TEXT_DESCRIPTION;
         $this->sort_order = defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_SORT_ORDER') ? MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_SORT_ORDER : null;
-        if (null === $this->sort_order) {
-            return false;
+        $this->enabled = false;
+        if ($this->sort_order === null) {
+            return;
         }
 
         $this->icon = '';
         $this->tax_class = MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TAX_CLASS;
         $this->tax_basis = MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TAX_BASIS;
 
-        // disable only when entire cart is free shipping
-        if (zen_get_shipping_enabled($this->code)) {
-            $this->enabled = ((MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_STATUS == 'True') ? true : false);
-        } else {
-            $this->enabled = false;
-        }
+        $this->enabled = MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_STATUS === 'True'
+            && zen_get_shipping_enabled($this->code);
 
         $this->update_status();
     }
@@ -44,15 +47,13 @@ class freeshippingprooptions extends ZenShipping
      */
     public function update_status()
     {
+        $this->remainingSubtotal = 0.0;
         if ($this->enabled === false || IS_ADMIN_FLAG === true) {
             return;
         }
 
         $this->checkEnabledForZone(MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_ZONE);
 
-        // -----
-        // If still enabled, check to see if any "Free Options" should be presented to the customer.
-        //
         if ($this->enabled === true) {
             $this->checkForFreeOptions();
         }
@@ -61,8 +62,7 @@ class freeshippingprooptions extends ZenShipping
     protected function checkForFreeOptions()
     {
         $this->enabled = false;
-        $this->remainingSubtotal = 0.0;
-        $cart = $_SESSION['cart'];
+        $cart = $_SESSION['cart'] ?? null;
         if (empty($cart->contents) || $cart->get_content_type() === 'virtual') {
             return;
         }
@@ -362,13 +362,8 @@ class freeshippingprooptions extends ZenShipping
     public function install(): void
     {
         global $db;
-        $db->Execute("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_title, configuration_key, configuration_value, configuration_description, configuration_group_id, sort_order, set_function, date_added) VALUES ('Enable Free Options Shipping', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_STATUS', 'True', 'Free Options is used to display a Free Shipping option when other Shipping Modules are displayed.
-Configure a range for order total, weight, or item count.
-The Free Options module does not show when Free Shipper is displayed.<br><br>
-NOTE: Leaving all settings for Total, Weight and Item count blank will deactivate this module.<br><br>
-NOTE: Free Shipping Options does not display if Free Shipping is used based on 0 weight is Free Shipping.
-See: freeshipper<br><br>Do you want to offer per freeshippingprooptions rate shipping?', '6', '0', 'zen_cfg_select_option(array(\'True\', \'False\'), ', now())");
-        $db->Execute("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_title, configuration_key, configuration_value, configuration_description, configuration_group_id, sort_order, date_added) VALUES ('Shipping Cost', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_COST', '0.00', 'The shipping cost will be $0.00', '6', '0', now())");
+        $db->Execute("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_title, configuration_key, configuration_value, configuration_description, configuration_group_id, sort_order, set_function, date_added) VALUES ('Enable Free Options Shipping', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_STATUS', 'True', 'Offer this shipping method when a cart meets the configured ranges for qualifying subtotal, weight, or item count. Set at least one nonzero range bound. Zen Cart can handle free shipping separately when the entire cart already qualifies.', '6', '0', 'zen_cfg_select_option(array(\'True\', \'False\'), ', now())");
+        $db->Execute("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_title, configuration_key, configuration_value, configuration_description, configuration_group_id, sort_order, date_added) VALUES ('Shipping Cost', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_COST', '0.00', 'Base charge for this shipping method. Use 0.00 for free shipping.', '6', '0', now())");
         $db->Execute("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_title, configuration_key, configuration_value, configuration_description, configuration_group_id, sort_order, date_added) VALUES ('Handling Fee', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_HANDLING', '0', 'Handling fee for this shipping method.', '6', '0', now())");
 
         $db->Execute("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_title, configuration_key, configuration_value, configuration_description, configuration_group_id, sort_order, date_added) VALUES ('Total >=', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TOTAL_MIN', '0.00', 'Free Shipping when Total >=', '6', '0', now())");

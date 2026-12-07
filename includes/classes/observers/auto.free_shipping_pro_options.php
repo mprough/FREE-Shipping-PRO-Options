@@ -1,5 +1,9 @@
 <?php
 
+if (!defined('IS_ADMIN_FLAG')) {
+    exit;
+}
+
 class zcObserverFreeShippingProOptions extends base
 {
     public function __construct()
@@ -11,7 +15,8 @@ class zcObserverFreeShippingProOptions extends base
     {
         global $languageLoader, $currencies, $messageStack;
 
-        if (!defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_SHOW_REMAINING')
+        if (!defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_STATUS')
+            || !defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_SHOW_REMAINING')
             || MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_SHOW_REMAINING !== 'True'
             || MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_STATUS !== 'True'
             || (float)MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TOTAL_MIN <= 0
@@ -20,7 +25,8 @@ class zcObserverFreeShippingProOptions extends base
             return;
         }
 
-        if (!$languageLoader->loadModuleLanguageFile('freeshippingprooptions.php', 'shipping')) {
+        if (!$languageLoader->loadModuleLanguageFile('freeshippingprooptions.php', 'shipping')
+            || !defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TEXT_REMAINING')) {
             return;
         }
 

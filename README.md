@@ -1,16 +1,82 @@
 # FREE Shipping PRO Options for Zen Cart
 
-Offer a shipping method based on qualifying merchandise subtotal, weight, or quantity. The method also respects the configured shipping zone.
+**Version 1.0.0** adds conditional shipping based on the qualifying merchandise subtotal, cart weight, or item count. Use it to offer free shipping alongside paid methods, limit the offer to a shipping zone, and keep selected merchandise out of the calculation.
 
-Upload the `includes` directory to your store. For an existing install, open **Modules > Shipping** in Admin to add the new settings. Reload Admin after the first visit so Zen Cart can load the new values. Existing settings are kept.
+- Release target: Zen Cart 2.2.2.
+- PHP: 8.2 through 8.5, within the [Zen Cart server requirements](https://docs.zen-cart.com/user/first_steps/server_requirements/).
+- Install type: standard Zen Cart shipping module under **Modules > Shipping**. The ZIP contains the module, English language file and optional shopping-cart observer. It requires no core file or template edits.
 
-| Setting | Behavior |
+## Install a new copy
+
+1. Extract `free-shipping-pro-options-v1.0.0.zip` on your computer.
+2. Upload its `includes/` contents into the matching `includes/` directory at your **storefront** root. If your store lives in `/shop/`, use `/shop/includes/`. Merge the directory tree and keep the relative paths.
+3. In Zen Cart Admin, open **Modules > Shipping** and select **Free Shipping Options**. Confirm it is the PRO module if the stock module appears nearby. Its internal code is `freeshippingprooptions`, and its settings include **Count virtual products toward free shipping**.
+4. Click **Install**. Configure at least one nonzero subtotal, weight, or item-count bound. For a free quote, set **Shipping Cost** and **Handling Fee** to zero.
+5. Save and test with a physical cart both below and at your threshold. If you use a shipping zone, test addresses inside and outside it.
+
+The English language file defines the module title, quote label and shopping-cart message. For another storefront language, provide the equivalent language file under that language's shipping module directory. If you maintain an override, carry forward the new remaining-subtotal string before enabling that message.
+
+## Upgrade an existing copy
+
+1. Record your existing settings and back up the installed plugin files.
+2. Upload the ZIP's three storefront files to their matching paths, replacing the previous copies as applicable.
+3. Visit **Modules > Shipping** and reload it once. The first request adds any missing settings. The next request loads those values for editing. Keep the module installed to preserve your settings.
+4. Review **Match configured triggers**, **Count virtual products toward free shipping**, and the category and product lists. The default is **Any**, virtual products count in mixed carts, and the optional shopping-cart message is off.
+
+The legacy **Category Number** and **Exclude Category Products** settings are still used. Existing coupon deduction preferences are preserved. The old setting key for coupon deduction remains in use for upgrade compatibility.
+
+## Configure eligibility
+
+| Setting | What it does |
 | --- | --- |
-| Count virtual products toward free shipping | Defaults to True. Set to False to exclude virtual lines from every trigger in mixed carts. Virtual-only carts receive no quote from this module. |
-| Match configured triggers | **Any** is the default. **All** requires every configured range to pass. Blank and zero bounds are inactive. |
-| Additional excluded category IDs | Comma-separated categories. Products in those categories and their subcategories are excluded from all triggers. The original single-category exclusion can be used alongside this list. |
-| Blocking product IDs / Blocking category IDs | Comma-separated IDs. Any matching cart line hides the entire method, including products in subcategories of a blocked category. |
-| Show amount remaining on shopping cart | Off by default. Shows the remaining qualifying subtotal when the method costs zero, the subtotal is below its minimum, and meeting that minimum would satisfy the configured triggers at the current cart weight and item count. A restricted zone needs a known, eligible delivery address. |
-| Deduct coupon discounts | When enabled, uses Zen Cart's merchandise discount. If the cart contains excluded lines, it prorates the actual discount by the merchandise value eligible for the coupon. A coupon limited to excluded items contributes zero toward the qualifying subtotal deduction. |
+| **Total >= / Total <=** | Inclusive bounds for the qualifying merchandise subtotal. Enter amounts in the store's base currency. |
+| **Weight >= / Weight <=** | Inclusive bounds for qualifying merchandise weight in the store's weight units. |
+| **Item Count >= / Item Count <=** | Inclusive bounds for the qualifying cart quantity. For example, three units of one product count as three. |
+| **Match configured triggers** | **Any** accepts one configured range. **All** requires every configured range to pass. Where a range has both bounds, both apply. Blank and zero bounds are inactive. |
+| **Count virtual products toward free shipping** | **True** lets virtual items contribute in a mixed cart. **False** excludes virtual cart lines from all three calculations. Virtual-only carts receive no quote from this module. |
+| **Exclude Category Products / Category Number** | When enabled, exclude every product in the designated category and its subcategories from all three calculations. |
+| **Additional excluded category IDs** | Add comma-separated category IDs to the exclusion list. This setting also works on its own. |
+| **Blocking product IDs / Blocking category IDs** | Any matching cart line hides the entire shipping method, even if that product would otherwise be excluded from calculations. Use comma-separated IDs and base product IDs for products with attributes. Blocking categories include their subcategories. |
+| **Deduct Coupon Discounts** | **True** subtracts the qualifying share of the applied merchandise coupon before checking the subtotal. **False** checks the subtotal before the coupon. This setting does not change weight or quantity. If some merchandise is excluded, the module allocates the actual coupon discount in proportion to coupon-eligible line value. |
+| **Shipping Zone** | Restricts the quote to destinations in the selected Zen Cart geo zone. |
+| **Shipping Cost / Handling Fee** | The quote charges the sum of the two settings. Set both to zero for free shipping. |
+| **Tax Class / Tax Basis / Sort Order** | Standard shipping module controls for tax and display order. |
+| **Show amount remaining on shopping cart** | Displays the amount still needed in the qualifying subtotal when the combined shipping price is zero, the subtotal is below its configured minimum, and remaining trigger conditions allow the offer. The amount uses the shopper's currency. A zone-restricted offer needs an eligible delivery address in the shopping-cart context. |
 
-For example, set a subtotal minimum of 75, a weight maximum of 10, and match **All** to require both conditions. If you exclude virtual products, a cart with 60 in physical merchandise and a 20 download has a qualifying subtotal of 60 before coupons.
+### Examples
+
+- **Free shipping on at least 75, up to 10 lb.** Set **Total >=** to `75`, **Weight <=** to `10`, and select **All**. Leave the other ranges blank.
+- **Downloads in a mixed cart.** With a 75 minimum and virtual counting off, a 60 physical product and a 20 download give a qualifying subtotal of 60 before coupons.
+- **Gift certificates and freight-only products.** Exclude the gift certificate category from the calculations. Put freight-only product IDs in **Blocking product IDs** so a cart containing one cannot use the method.
+- **Coupons.** With a 75 minimum, a qualifying subtotal of 80 and a 10 merchandise discount reduce the qualifying subtotal to 70 when coupon deduction is on. A coupon restricted to excluded items contributes no deduction to the qualifying subtotal.
+
+## Troubleshoot
+
+- **The module is installed but no quote appears.** Check that at least one range has a nonzero bound. Check **Any/All**, the zone, blocking IDs, and whether the cart still has qualifying merchandise after exclusions. Zen Cart can handle free shipping through a separate method when the entire cart already qualifies.
+- **The zero-cost quote still appears after a coupon.** Check whether a weight or item-count range passed under **Any**. Use **All** if the subtotal range must also pass.
+- **There is no message on the cart page.** Enable the message, set a positive subtotal minimum, and check both cost settings. Under **All**, the current cart must already pass its other configured ranges. With a restricted zone, the shopping-cart request needs a known eligible address. The template must display Zen Cart's `shopping_cart` message stack.
+- **There are two similar names in Admin.** The stock Free Options module is separate. Review which module is active if shoppers see duplicate choices.
+
+## Remove the module
+
+In **Modules > Shipping**, select the PRO module and click **Remove**. Then delete the three plugin files listed below if you want to remove the code. To stop offering the method while keeping the settings, disable the module instead.
+
+- `includes/modules/shipping/freeshippingprooptions.php`
+- `includes/languages/english/modules/shipping/lang.freeshippingprooptions.php`
+- `includes/classes/observers/auto.free_shipping_pro_options.php`
+
+Install and upgrade use Zen Cart's existing configuration table. Removal clears the module's own configuration keys. The plugin creates no tables and makes no schema changes.
+
+## Change history
+
+### 1.0.0
+
+First versioned release. Adds virtual-product eligibility, **Any/All** trigger matching, multiple excluded categories, product and category blockers, and the optional shopping-cart subtotal message. Coupon deductions are allocated to qualifying merchandise when cart lines are excluded. This release also updates module help and guards the storefront observer when settings or language strings are unavailable.
+
+## Support and license
+
+Maintained by Melanie Prough, [PRO-Webs, Inc.](https://pro-webs.net/), based on Zen Cart's Free Options shipping module. Distributed free of charge under the [GNU General Public License version 2](LICENSE), without warranty. Installation, configuration and customization are not included.
+
+Report bugs through the [PRO-Webs helpdesk](https://prowebsinc.zohodesk.com/portal/en/newticket). Include the module version, Zen Cart and PHP versions, and the cart scenario. Use the helpdesk privately for security reports.
+
+[GitHub repository](https://github.com/mprough/FREE-Shipping-PRO-Options) | [Zen Cart free-shipping documentation](https://docs.zen-cart.com/user/shipping/free_shipping/)
