@@ -5,7 +5,7 @@
  * @copyright Portions Copyright 2003 osCommerce
  * @license http://www.zen-cart.com/license/2_0.txt GNU Public License V2.0
  * @copyright Copyright 2026 PRO-Webs, Inc.
- * @version 1.0.0
+ * @version 1.0.1
  */
 use Zencart\FileSystem\FileSystem;
 use Zencart\ResourceLoaders\ModuleFinder;
@@ -16,7 +16,7 @@ if (!defined('IS_ADMIN_FLAG')) {
 
 class freeshippingprooptions extends ZenShipping
 {
-    public const VERSION = '1.0.0';
+    public const VERSION = '1.0.1';
 
     private float $remainingSubtotal = 0.0;
 
@@ -52,11 +52,48 @@ class freeshippingprooptions extends ZenShipping
             return;
         }
 
-        $this->checkEnabledForZone(MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_ZONE);
+        $zoneId = (int)MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_ZONE;
+        if ($zoneId > 0) {
+            if (method_exists($this, 'checkEnabledForZone')) {
+                $this->checkEnabledForZone((string)$zoneId);
+            } else {
+                $this->enabled = $this->matchesLegacyShippingZone($zoneId);
+            }
+        }
 
         if ($this->enabled === true) {
             $this->checkForFreeOptions();
         }
+    }
+
+    /**
+     * Zen Cart 2.1.0 kept this check in each shipping module.
+     */
+    private function matchesLegacyShippingZone(int $zoneId): bool
+    {
+        global $db, $order;
+
+        $countryId = (int)($order->delivery['country']['id'] ?? 0);
+        if ($countryId <= 0) {
+            return false;
+        }
+
+        $deliveryZoneId = (int)($order->delivery['zone_id'] ?? 0);
+        $zones = $db->Execute(
+            "SELECT zone_id
+               FROM " . TABLE_ZONES_TO_GEO_ZONES . "
+              WHERE geo_zone_id = " . $zoneId . "
+                AND zone_country_id = " . $countryId . "
+              ORDER BY zone_id"
+        );
+        foreach ($zones as $zone) {
+            $configuredZoneId = (int)$zone['zone_id'];
+            if ($configuredZoneId < 1 || $configuredZoneId === $deliveryZoneId) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     protected function checkForFreeOptions()

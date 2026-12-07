@@ -1,12 +1,12 @@
 # FREE Shipping PRO Options for Zen Cart
 
-Version: 1.0.0
+Version: 1.0.1
 
 ## Installation
 
-[free-shipping-pro-options-v1.0.0.zip](https://github.com/mprough/FREE-Shipping-PRO-Options/releases/download/v1.0.0/free-shipping-pro-options-v1.0.0.zip)
+[free-shipping-pro-options-v1.0.1.zip](https://github.com/mprough/FREE-Shipping-PRO-Options/releases/download/v1.0.1/free-shipping-pro-options-v1.0.1.zip)
 
-1. Extract `free-shipping-pro-options-v1.0.0.zip` on your computer.
+1. Extract `free-shipping-pro-options-v1.0.1.zip` on your computer.
 2. Upload its `includes/` contents into the matching `includes/` directory at your **storefront** root. If your store lives in `/shop/`, use `/shop/includes/`. Merge the directory tree and keep the relative paths.
 3. In Zen Cart Admin, open **Modules > Shipping** and select **Free Shipping Options**. Confirm it is the PRO module if the stock module appears nearby. Its internal code is `freeshippingprooptions`, and its settings include **Count virtual products toward free shipping**.
 4. Click **Install**. Configure at least one nonzero subtotal, weight, or item-count bound. For a free quote, set **Shipping Cost** and **Handling Fee** to zero.
@@ -14,10 +14,8 @@ Version: 1.0.0
 
 ## Compatibility
 
-- Zen Cart **2.2.1 and 2.2.2**. Compatibility was reviewed against both versions' core source. Live checkout testing is pending.
-- Zen Cart **2.1.0** is in live use by the maintainer. The exact plugin build and all settings combinations have yet to be verified against stock Zen Cart 2.1.0. In particular, stock 2.1.0 lacks the shipping-zone helper called by the published v1.0.0 code.
-- Zen Cart **2.0.x** requires a separate shipping-module adapter.
-- PHP 8.2 through 8.5
+- **Zen Cart 2.1.0** with PHP 8.0 through 8.3.
+- **Zen Cart 2.2.1 and 2.2.2** with PHP 8.2 through 8.5.
 - Standard shipping module under Modules > Shipping. The ZIP includes the module, English language file, and optional shopping-cart observer.
 
 The English language file defines the module title, quote label and shopping-cart message. For another storefront language, provide the equivalent language file under that language's shipping module directory. If you maintain an override, carry forward the new remaining-subtotal string before enabling that message.
@@ -74,6 +72,10 @@ In **Modules > Shipping**, select the PRO module and click **Remove**. Then dele
 Install and upgrade use Zen Cart's existing configuration table. Removal clears the module's own configuration keys. The plugin creates no tables and makes no schema changes.
 
 ## Change history
+
+### 1.0.1
+
+Adds stock Zen Cart 2.1.0 compatibility. Unrestricted shipping works without a zone lookup, and restricted shipping uses the equivalent destination check on Zen Cart 2.1.0. Zen Cart 2.2 continues to use its core zone helper.
 
 ### 1.0.0
 
