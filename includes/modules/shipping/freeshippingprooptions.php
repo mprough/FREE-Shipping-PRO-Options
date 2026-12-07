@@ -12,6 +12,8 @@ use Zencart\ResourceLoaders\ModuleFinder;
 
 class freeshippingprooptions extends ZenShipping
 {
+    private float $remainingSubtotal = 0.0;
+
     public function __construct()
     {
         $this->code = 'freeshippingprooptions';
@@ -56,130 +58,143 @@ class freeshippingprooptions extends ZenShipping
         }
     }
 
-    // -----
-    // This function checks to see if the order's total, weight or number-of-items qualifies for the
-    // Free Options shipping method.
-    //
-    /**
-     * @since ZC v1.5.8
-     */
     protected function checkForFreeOptions()
     {
-        // -----
-        // Convert each of the min/max configured values into their floating-point equivalent.
-        //
-        $total_min = (float)MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TOTAL_MIN;
-        $total_max = (float)MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TOTAL_MAX;
-        $weight_min = (float)MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_WEIGHT_MIN;
-        $weight_max = (float)MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_WEIGHT_MAX;
-        $items_min = (float)MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_ITEMS_MIN;
-        $items_max = (float)MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_ITEMS_MAX;
-
-        // -----
-        // First, see if any of the 3 options for free shipping are configured.  If none are configured, there's no quote
-        // to be returned.
-        //
-        $freeshippingprooptions_total = ($total_min != 0 || $total_max != 0);
-        $freeshippingprooptions_weight = ($weight_min != 0 || $weight_max != 0);
-        $freeshippingprooptions_items = ($items_min != 0 || $items_max != 0);
-        $this->debug[] = [$freeshippingprooptions_total, $freeshippingprooptions_weight, $freeshippingprooptions_items];
-
-        $this->enabled = ($freeshippingprooptions_total === true || $freeshippingprooptions_weight === true || $freeshippingprooptions_items === true);
-        if ($this->enabled === false) {
+        $this->enabled = false;
+        $this->remainingSubtotal = 0.0;
+        $cart = $_SESSION['cart'];
+        if (empty($cart->contents) || $cart->get_content_type() === 'virtual') {
             return;
         }
 
-        $cart = $_SESSION['cart'];
-        $category_number = defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_CATEGORY_NUMBER')
-            ? (int)MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_CATEGORY_NUMBER : 0;
-        $exclude_gifts = defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_EXCLUDE_GIFTS')
-            && MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_EXCLUDE_GIFTS === 'True';
-
-        if ($exclude_gifts && $category_number > 0) {
-            // Reuse Zen Cart's calculations on the qualifying lines without changing the shopper's cart.
-            $cart = clone $cart;
-            foreach (array_keys($cart->contents ?? []) as $uprid) {
-                if (zen_product_in_category((int)zen_get_prid($uprid), $category_number)) {
-                    unset($cart->contents[$uprid]);
-                }
-            }
-
-            if (empty($cart->contents)) {
-                $this->enabled = false;
-                return;
-            }
+        $qualifyingCart = $this->getQualifyingCart($cart);
+        if ($qualifyingCart === null || empty($qualifyingCart->contents)) {
+            return;
         }
 
-        // -----
-        // If freeshippingprooptions on the order's total is requested ...
-        //
-        if ($freeshippingprooptions_total === true) {
-            $cart_total = $cart->show_total();
-            if (!empty($_SESSION['cc_id'])
-                && defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_DISALLOW_COUPONS')
-                && MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_DISALLOW_COUPONS === 'True') {
-                $discount = $this->getMerchandiseCouponDiscount();
+        $min = (float)MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TOTAL_MIN;
+        $max = (float)MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TOTAL_MAX;
+        $results = [];
+        if ($min != 0 || $max != 0) {
+            $subtotal = $qualifyingCart->show_total();
+            if (!empty($_SESSION['cc_id']) && $this->setting('DISALLOW_COUPONS', 'False') === 'True') {
+                global $currencies;
+                $discount = $this->getMerchandiseCouponDiscount($qualifyingCart);
                 if ($discount > 0) {
-                    global $currencies;
                     $decimals = $currencies !== null ? $currencies->get_decimal_places($_SESSION['currency']) : 2;
-                    $cart_total = max(0, zen_round($cart_total - $discount, $decimals));
+                    $subtotal = max(0, zen_round($subtotal - $discount, $decimals));
                 }
             }
-            if ($total_min != 0 && $total_max != 0) {
-                $freeshippingprooptions_total = ($cart_total >= $total_min && $cart_total <= $total_max);
-            } elseif ($total_min != 0) {
-                $freeshippingprooptions_total = ($cart_total >= $total_min);
-            } else {
-                $freeshippingprooptions_total = ($cart_total <= $total_max);
-            }
-            $this->debug[] = ['total', $cart_total, $freeshippingprooptions_total, MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TOTAL_MIN, MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TOTAL_MAX];
+            $results['total'] = $this->matchesRange($subtotal, $min, $max);
+            $this->debug[] = ['total', $subtotal, $results['total'], $min, $max];
         }
 
-        // -----
-        // If freeshippingprooptions on the order's weight is requested ...
-        //
-        if ($freeshippingprooptions_weight === true) {
-            $order_weight = round($cart->show_weight(), 9);
-            if ($weight_min != 0 && $weight_max != 0) {
-                $freeshippingprooptions_weight = ($order_weight >= $weight_min && $order_weight <= $weight_max);
-            } elseif ($weight_min != 0) {
-                $freeshippingprooptions_weight = ($order_weight >= $weight_min);
-            } else {
-                $freeshippingprooptions_weight = ($order_weight <= $weight_max);
+        $otherRanges = [
+            'weight' => [(float)MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_WEIGHT_MIN, (float)MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_WEIGHT_MAX],
+            'items' => [(float)MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_ITEMS_MIN, (float)MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_ITEMS_MAX],
+        ];
+        foreach ($otherRanges as $trigger => [$lower, $upper]) {
+            if ($lower == 0 && $upper == 0) {
+                continue;
             }
-            $this->debug[] = ['weight', $order_weight, $freeshippingprooptions_weight, MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_WEIGHT_MIN, MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_WEIGHT_MAX];
+            $value = $trigger === 'weight' ? round($qualifyingCart->show_weight(), 9) : $qualifyingCart->count_contents();
+            $results[$trigger] = $this->matchesRange($value, $lower, $upper);
+            $this->debug[] = [$trigger, $value, $results[$trigger], $lower, $upper];
         }
 
-        // -----
-        // If freeshippingprooptions on the order's number of items is requested ...
-        //
-        if ($freeshippingprooptions_items === true) {
-            $num_items = $cart->count_contents();
-            if ($items_min != 0 && $items_max != 0) {
-                $freeshippingprooptions_items = ($num_items >= $items_min && $num_items <= $items_max);
-            } elseif ($items_min != 0) {
-                $freeshippingprooptions_items = ($num_items >= $items_min);
-            } else {
-                $freeshippingprooptions_items = ($num_items <= $items_max);
-            }
-            $this->debug[] = ['items', $num_items, $freeshippingprooptions_items, MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_ITEMS_MIN, MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_ITEMS_MAX];
-        }
-
-        // -----
-        // The 'freeshippingprooptions' shipping method is enabled if at least one of the 3 configured options
-        // are met.
-        //
-        $this->enabled = ($freeshippingprooptions_total === true || $freeshippingprooptions_weight === true || $freeshippingprooptions_items === true);
+        $matchAll = $this->setting('MATCH_TRIGGERS', 'Any') === 'All';
+        $this->enabled = $results !== [] && ($matchAll
+            ? !in_array(false, $results, true)
+            : in_array(true, $results, true));
 
         if ($this->enabled) {
-            // -----
-            // Give a watching observer the opportunity to disable the overall shipping module.
-            //
             $this->notify('NOTIFY_SHIPPING_FREESHIPPINGPROOPTIONS_UPDATE_STATUS', [], $this->enabled);
+            return;
+        }
+
+        if (isset($subtotal) && $subtotal < $min && ($max == 0 || $min <= $max)) {
+            unset($results['total']);
+            if (!$matchAll || !in_array(false, $results, true)) {
+                $this->remainingSubtotal = $min - $subtotal;
+            }
         }
     }
 
-    protected function getMerchandiseCouponDiscount(): float
+    public function getRemainingSubtotal(): float
+    {
+        return $this->remainingSubtotal;
+    }
+
+    private function matchesRange(float $value, float $min, float $max): bool
+    {
+        return ($min == 0 || $value >= $min) && ($max == 0 || $value <= $max);
+    }
+
+    private function getQualifyingCart($cart)
+    {
+        $excludedCategories = $this->parseIds($this->setting('EXCLUDED_CATEGORIES', ''));
+        if ($this->setting('EXCLUDE_GIFTS', 'False') === 'True') {
+            $excludedCategories = array_merge($excludedCategories, $this->parseIds($this->setting('CATEGORY_NUMBER', '0')));
+        }
+        $blockedCategories = $this->parseIds($this->setting('BLOCKED_CATEGORIES', ''));
+        $blockedProducts = $this->parseIds($this->setting('BLOCKED_PRODUCTS', ''));
+        $countVirtual = $this->setting('COUNT_VIRTUAL', 'True') === 'True';
+        if ($excludedCategories === [] && $blockedCategories === [] && $blockedProducts === [] && $countVirtual) {
+            return $cart;
+        }
+
+        $qualifyingCart = clone $cart;
+        $singleLineCart = $countVirtual ? null : clone $cart;
+        $productRules = [];
+        foreach ($cart->contents as $uprid => $line) {
+            $productId = (int)zen_get_prid($uprid);
+            if (!isset($productRules[$productId])) {
+                if (in_array($productId, $blockedProducts, true) || $this->isInCategories($productId, $blockedCategories)) {
+                    return null;
+                }
+                $productRules[$productId] = $this->isInCategories($productId, $excludedCategories);
+            }
+
+            if ($productRules[$productId]) {
+                unset($qualifyingCart->contents[$uprid]);
+            } elseif ($singleLineCart !== null) {
+                // Zen Cart resolves download attributes and products that explicitly require shipping.
+                $singleLineCart->contents = [$uprid => $line];
+                if ($singleLineCart->get_content_type() === 'virtual') {
+                    unset($qualifyingCart->contents[$uprid]);
+                }
+            }
+        }
+
+        return $qualifyingCart->contents === $cart->contents ? $cart : $qualifyingCart;
+    }
+
+    private function setting(string $name, string $default): string
+    {
+        $key = 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_' . $name;
+        return defined($key) ? (string)constant($key) : $default;
+    }
+
+    private function parseIds(string $list): array
+    {
+        $ids = preg_split('/[\s,]+/', trim($list), -1, PREG_SPLIT_NO_EMPTY);
+        return array_values(array_unique(array_map('intval', array_filter(
+            $ids,
+            static fn (string $id): bool => preg_match('/^[0-9]+$/D', $id) && (int)$id > 0
+        ))));
+    }
+
+    private function isInCategories(int $productId, array $categories): bool
+    {
+        foreach ($categories as $categoryId) {
+            if (zen_product_in_category($productId, $categoryId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    protected function getMerchandiseCouponDiscount($qualifyingCart): float
     {
         global $installedPlugins, $languageLoader, $order;
 
@@ -205,7 +220,8 @@ class freeshippingprooptions extends ZenShipping
         $cart = $_SESSION['cart'];
         $merchandise_total = $cart->show_total();
         $tax_groups = [];
-        foreach ($cart->get_products() as $product) {
+        $products = $cart->get_products();
+        foreach ($products as $product) {
             $tax_class = $product['tax_class_id'];
             $tax_description = zen_get_tax_description($tax_class);
             $line_total = $product['final_price'] * $product['quantity'] + $product['onetime_charges'];
@@ -233,7 +249,34 @@ class freeshippingprooptions extends ZenShipping
             $order = $original_order;
         }
 
-        return (float)($deductions['total'] ?? 0);
+        $discount = (float)($deductions['total'] ?? 0);
+        if ($discount <= 0 || $qualifyingCart === $cart) {
+            return $discount;
+        }
+
+        // Allocate the actual cart discount across coupon-eligible merchandise by line value.
+        // The coupon minimum and fixed-amount cap are evaluated against the original cart.
+        $eligibleValue = 0.0;
+        $qualifyingValue = 0.0;
+        $couponId = (int)$_SESSION['cc_id'];
+        foreach ($products as $product) {
+            $productId = (int)$product['id'];
+            if (!CouponValidation::is_product_valid($productId, $couponId)
+                || !CouponValidation::is_coupon_valid_for_sales($productId, $couponId)) {
+                continue;
+            }
+
+            $lineValue = $product['final_price'] * $product['quantity'] + $product['onetime_charges'];
+            if (DISPLAY_PRICE_WITH_TAX === 'true' || $coupon->include_tax === 'true') {
+                $lineValue = zen_add_tax($lineValue, zen_get_tax_rate($product['tax_class_id']));
+            }
+            $eligibleValue += $lineValue;
+            if (isset($qualifyingCart->contents[$product['id']])) {
+                $qualifyingValue += $lineValue;
+            }
+        }
+
+        return $eligibleValue > 0 ? $discount * $qualifyingValue / $eligibleValue : 0.0;
     }
 
     // -----
@@ -286,6 +329,12 @@ class freeshippingprooptions extends ZenShipping
                 && (!defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_CATEGORY_NUMBER')
                     || !defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_EXCLUDE_GIFTS')
                     || !defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_DISALLOW_COUPONS')
+                    || !defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_COUNT_VIRTUAL')
+                    || !defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_MATCH_TRIGGERS')
+                    || !defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_EXCLUDED_CATEGORIES')
+                    || !defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_BLOCKED_PRODUCTS')
+                    || !defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_BLOCKED_CATEGORIES')
+                    || !defined('MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_SHOW_REMAINING')
                     || $db->Execute("SELECT configuration_key FROM " . TABLE_CONFIGURATION . "
                         WHERE (configuration_key = 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_EXCLUDE_GIFTS'
                                AND configuration_title = 'Exclude Gift Certificates')
@@ -314,9 +363,8 @@ class freeshippingprooptions extends ZenShipping
     {
         global $db;
         $db->Execute("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_title, configuration_key, configuration_value, configuration_description, configuration_group_id, sort_order, set_function, date_added) VALUES ('Enable Free Options Shipping', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_STATUS', 'True', 'Free Options is used to display a Free Shipping option when other Shipping Modules are displayed.
-It can be based on: Always show, Order Total, Order Weight or Order Item Count.
+Configure a range for order total, weight, or item count.
 The Free Options module does not show when Free Shipper is displayed.<br><br>
-Setting Total to >= 0.00 and <= nothing (leave blank) will activate this module to show with all shipping modules, except for Free Shipping - freeshipper.<br><br>
 NOTE: Leaving all settings for Total, Weight and Item count blank will deactivate this module.<br><br>
 NOTE: Free Shipping Options does not display if Free Shipping is used based on 0 weight is Free Shipping.
 See: freeshipper<br><br>Do you want to offer per freeshippingprooptions rate shipping?', '6', '0', 'zen_cfg_select_option(array(\'True\', \'False\'), ', now())");
@@ -352,7 +400,19 @@ See: freeshipper<br><br>Do you want to offer per freeshippingprooptions rate shi
             ('Exclude Category Products', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_EXCLUDE_GIFTS', 'False',
                 'Exclude every product in the specified category and its subcategories from the free-shipping order total, weight, and item count. This applies to all product types.', '6', '0', 'zen_cfg_select_option(array(\'True\', \'False\'), ', now()),
             ('Deduct Coupon Discounts', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_DISALLOW_COUPONS', 'False',
-                'True deducts the applied merchandise coupon discount before checking the free-shipping order total. False checks the order total before the coupon discount. Weight and item count are independent triggers.', '6', '0', 'zen_cfg_select_option(array(\'True\', \'False\'), ', now())
+                'True deducts the applied merchandise coupon discount before checking the free-shipping order total. False checks the order total before the coupon discount. Weight and item count use their own measurements.', '6', '0', 'zen_cfg_select_option(array(\'True\', \'False\'), ', now()),
+            ('Count virtual products toward free shipping', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_COUNT_VIRTUAL', 'True',
+                'True counts virtual products in mixed carts. False excludes virtual cart lines from the subtotal, weight and item count.', '6', '0', 'zen_cfg_select_option(array(\'True\', \'False\'), ', now()),
+            ('Match configured triggers', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_MATCH_TRIGGERS', 'Any',
+                'Any requires one configured range to pass. All requires every configured range to pass.', '6', '0', 'zen_cfg_select_option(array(\'Any\', \'All\'), ', now()),
+            ('Additional excluded category IDs', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_EXCLUDED_CATEGORIES', '',
+                'Comma-separated category IDs. Products in these categories and their subcategories do not count toward any trigger. The original category setting can also be used.', '6', '0', NULL, now()),
+            ('Blocking product IDs', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_BLOCKED_PRODUCTS', '',
+                'Comma-separated base product IDs. Any matching product in the cart hides this method.', '6', '0', NULL, now()),
+            ('Blocking category IDs', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_BLOCKED_CATEGORIES', '',
+                'Comma-separated category IDs. Any cart product in these categories or their subcategories hides this method.', '6', '0', NULL, now()),
+            ('Show amount remaining on shopping cart', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_SHOW_REMAINING', 'False',
+                'Show how much more qualifying merchandise is needed when the subtotal minimum is the remaining trigger and the shipping rate and handling fee are zero. Zone-restricted offers require an eligible delivery address.', '6', '0', 'zen_cfg_select_option(array(\'True\', \'False\'), ', now())
             ON DUPLICATE KEY UPDATE configuration_title = VALUES(configuration_title),
                 configuration_description = VALUES(configuration_description)");
     }
@@ -383,6 +443,12 @@ See: freeshipper<br><br>Do you want to offer per freeshippingprooptions rate shi
             'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_CATEGORY_NUMBER',
             'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_EXCLUDE_GIFTS',
             'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_DISALLOW_COUPONS',
+            'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_COUNT_VIRTUAL',
+            'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_MATCH_TRIGGERS',
+            'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_EXCLUDED_CATEGORIES',
+            'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_BLOCKED_PRODUCTS',
+            'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_BLOCKED_CATEGORIES',
+            'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_SHOW_REMAINING',
             'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TAX_CLASS',
             'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TAX_BASIS',
             'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_ZONE',
