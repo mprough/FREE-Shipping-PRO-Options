@@ -4,7 +4,7 @@ Version: 1.0.1
 
 ## Installation
 
-The install package for this version is `free-shipping-pro-options-v1.0.1.zip`. [GitHub releases](https://github.com/mprough/FREE-Shipping-PRO-Options/releases)
+[free-shipping-pro-options-v1.0.1.zip](https://github.com/mprough/FREE-Shipping-PRO-Options/releases/download/v1.0.1/free-shipping-pro-options-v1.0.1.zip)
 
 1. Extract `free-shipping-pro-options-v1.0.1.zip` on your computer.
 2. Upload its `includes/` contents into the matching `includes/` directory at your **storefront** root. If your store lives in `/shop/`, use `/shop/includes/`. Merge the directory tree and keep the relative paths.
@@ -19,6 +19,16 @@ The install package for this version is `free-shipping-pro-options-v1.0.1.zip`. 
 - Standard shipping module under Modules > Shipping. The ZIP includes the module, English language file, and optional shopping-cart observer.
 
 The English language file defines the module title, quote label and shopping-cart message. For another storefront language, provide the equivalent language file under that language's shipping module directory. If you maintain an override, carry forward the new remaining-subtotal string before enabling that message.
+
+## Feature summary
+
+- Offer free shipping based on the qualifying merchandise subtotal, cart weight, or item count. Set minimum and maximum bounds and require **Any** or **All** configured triggers to pass.
+- Choose whether virtual products count toward the triggers in mixed carts.
+- Exclude products in selected categories and their subcategories from the qualifying totals.
+- Hide the method when the cart contains a blocked product or a product in a blocked category.
+- Deduct the qualifying share of an applied merchandise coupon before checking the subtotal.
+- Restrict the offer to a Zen Cart shipping zone.
+- Optionally show how much more qualifying merchandise the shopper needs for free shipping.
 
 ## Upgrade an existing copy
 
