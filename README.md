@@ -14,7 +14,8 @@ Version: 1.0.0
 
 ## Compatibility
 
-- Zen Cart 2.2.2
+- Zen Cart **2.2.1 and 2.2.2**. Compatibility was reviewed against both versions' core source. Live checkout testing is pending.
+- Zen Cart **2.1.0** requires a compatibility change for shipping-zone checks. Zen Cart **2.0.x** requires a separate shipping-module adapter.
 - PHP 8.2 through 8.5
 - Standard shipping module under Modules > Shipping. The ZIP includes the module, English language file, and optional shopping-cart observer.
 
