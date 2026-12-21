@@ -5,7 +5,7 @@
  * @copyright Portions Copyright 2003 osCommerce
  * @license http://www.zen-cart.com/license/2_0.txt GNU Public License V2.0
  * @copyright Copyright 2026 PRO-Webs, Inc.
- * @version 1.0.1
+ * @version 1.0.2
  */
 use Zencart\FileSystem\FileSystem;
 use Zencart\ResourceLoaders\ModuleFinder;
@@ -16,7 +16,7 @@ if (!defined('IS_ADMIN_FLAG')) {
 
 class freeshippingprooptions extends ZenShipping
 {
-    public const VERSION = '1.0.1';
+    public const VERSION = '1.0.2';
 
     private float $remainingSubtotal = 0.0;
 

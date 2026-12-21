@@ -1,22 +1,22 @@
 # FREE Shipping PRO Options for Zen Cart
 
-Version: 1.0.1
+Version: 1.0.2
 
 ## Installation
 
-[free-shipping-pro-options-v1.0.1.zip](https://github.com/mprough/FREE-Shipping-PRO-Options/releases/download/v1.0.1/free-shipping-pro-options-v1.0.1.zip)
-
-1. Extract `free-shipping-pro-options-v1.0.1.zip` on your computer.
-2. Upload its `includes/` contents into the matching `includes/` directory at your **storefront** root. If your store lives in `/shop/`, use `/shop/includes/`. Merge the directory tree and keep the relative paths.
+1. Extract `free-shipping-pro-options-v1.0.2.zip` on your computer.
+2. Upload its `includes/` contents into the matching `includes/` directory at your **storefront** root. If your store lives in `/shop/`, use `/shop/includes/`. Merge the directory tree and keep the relative paths. Copy `zc_plugins/FreeShippingPROOptions/v1.0.2/manifest.php` to the same path under the store root for version tracking. The manifest alone does not install the module.
 3. In Zen Cart Admin, open **Modules > Shipping** and select **Free Shipping Options**. Confirm it is the PRO module if the stock module appears nearby. Its internal code is `freeshippingprooptions`, and its settings include **Count virtual products toward free shipping**.
 4. Click **Install**. Configure at least one nonzero subtotal, weight, or item-count bound. For a free quote, set **Shipping Cost** and **Handling Fee** to zero.
 5. Save and test with a physical cart both below and at your threshold. If you use a shipping zone, test addresses inside and outside it.
 
 ## Compatibility
 
-- **Zen Cart 2.1.0** with PHP 8.0 through 8.3.
-- **Zen Cart 2.2.1 and 2.2.2** with PHP 8.2 through 8.5.
-- Standard shipping module under Modules > Shipping. The ZIP includes the module, English language file, and optional shopping-cart observer.
+- **Zen Cart 2.1.0 and 2.1.1** with PHP 8.0 through 8.3.
+- **Zen Cart 2.2.1, 2.2.2 and 2.2.3** with PHP 8.2 through 8.5.
+- The v1.0.1 shipping logic passed installation, configuration, threshold, coupon and category tests on Zen Cart 2.2.3. Compatibility with 2.1.1 is based on source review. PHP 8.6 has not been verified.
+
+Standard shipping module under Modules > Shipping. The ZIP includes the module, English language file, and optional shopping-cart observer.
 
 The English language file defines the module title, quote label and shopping-cart message. For another storefront language, provide the equivalent language file under that language's shipping module directory. If you maintain an override, carry forward the new remaining-subtotal string before enabling that message.
 
@@ -33,7 +33,7 @@ The English language file defines the module title, quote label and shopping-car
 ## Upgrade an existing copy
 
 1. Record your existing settings and back up the installed plugin files.
-2. Upload the ZIP's three storefront files to their matching paths, replacing the previous copies as applicable.
+2. Upload the ZIP's three storefront files to their matching paths, replacing the previous copies as applicable. Copy the v1.0.2 manifest as described above. Leave the module installed to preserve settings.
 3. Visit **Modules > Shipping** and reload it once. The first request adds any missing settings. The next request loads those values for editing. Keep the module installed to preserve your settings.
 4. Review **Match configured triggers**, **Count virtual products toward free shipping**, and the category and product lists. The default is **Any**, virtual products count in mixed carts, and the optional shopping-cart message is off.
 
@@ -73,15 +73,22 @@ Offer free shipping alongside paid methods based on qualifying merchandise subto
 
 ## Remove the module
 
-In **Modules > Shipping**, select the PRO module and click **Remove**. Then delete the three plugin files listed below if you want to remove the code. To stop offering the method while keeping the settings, disable the module instead.
+In **Modules > Shipping**, select the PRO module and click **Remove**. Then delete the files listed below if you want to remove the code. To stop offering the method while keeping the settings, disable the module instead.
 
 - `includes/modules/shipping/freeshippingprooptions.php`
 - `includes/languages/english/modules/shipping/lang.freeshippingprooptions.php`
 - `includes/classes/observers/auto.free_shipping_pro_options.php`
+- `zc_plugins/FreeShippingPROOptions/v1.0.2/manifest.php`
+
+Remove any older FreeShippingPROOptions manifests you installed and delete empty plugin folders only.
 
 Install and upgrade use Zen Cart's existing configuration table. Removal clears the module's own configuration keys. The plugin creates no tables and makes no schema changes.
 
 ## Change history
+
+### 1.0.2
+
+Updates the module version, manifest and compatibility notes for Zen Cart 2.1.1 and 2.2.3. Shipping rules and saved settings are unchanged. No SQL patch is needed.
 
 ### 1.0.1
 
@@ -93,8 +100,8 @@ First versioned release. Adds virtual-product eligibility, **Any/All** trigger m
 
 ## Support and license
 
-Maintained by Melanie Prough, [PRO-Webs, Inc.](https://pro-webs.net/), based on Zen Cart's Free Options shipping module. Distributed free of charge under the [GNU General Public License version 2](https://github.com/mprough/FREE-Shipping-PRO-Options/blob/v1.0.0/LICENSE), without warranty. Installation, configuration and customization are not included.
+Maintained by Melanie Prough, [PRO-Webs, Inc.](https://pro-webs.net/), based on Zen Cart's Free Options shipping module. Distributed free of charge under the [GNU General Public License version 2](https://github.com/mprough/FREE-Shipping-PRO-Options/blob/main/LICENSE), without warranty. Installation, configuration and customization are not included.
 
 Report bugs through the [PRO-Webs helpdesk](https://prowebsinc.zohodesk.com/portal/en/newticket). Include the module version, Zen Cart and PHP versions, and the cart scenario. Use the helpdesk privately for security reports.
 
-[GitHub repository](https://github.com/mprough/FREE-Shipping-PRO-Options) | [Zen Cart free-shipping documentation](https://docs.zen-cart.com/user/shipping/free_shipping/)
+[Zen Cart plugin 3042](https://www.zen-cart.com/downloads.php?do=file&id=3042) | [GitHub repository](https://github.com/mprough/FREE-Shipping-PRO-Options) | [Zen Cart free-shipping documentation](https://docs.zen-cart.com/user/shipping/free_shipping/)
