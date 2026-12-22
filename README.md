@@ -4,8 +4,8 @@ Version: 1.0.3
 
 ## Installation
 
-1. Extract `free-shipping-pro-options-v1.0.3.zip` on your computer.
-2. Upload its `includes/` contents into the matching `includes/` directory at your **storefront** root. If your store lives in `/shop/`, use `/shop/includes/`. Merge the directory tree and keep the relative paths. Copy `zc_plugins/FreeShippingPROOptions/v1.0.3/manifest.php` to the same path under the store root for version tracking. The manifest alone does not install the module.
+1. Extract the ZIP and upload only the zc_plugins folder to your store root. Keep the complete zc_plugins/FreeShippingPROOptions/v1.0.3/ directory intact.
+2. In Admin > Modules > Plugin Manager, install and enable FREE Shipping PRO Options v1.0.3.
 3. In Zen Cart Admin, open **Modules > Shipping** and select **Free Shipping PRO Options**. Its internal code is `freeshippingprooptions`, and its settings include **Count virtual products toward free shipping**.
 4. Click **Install**. Configure at least one nonzero subtotal, weight, or item-count bound. For a free quote, set **Shipping Cost** and **Handling Fee** to zero.
 5. Save and test with a physical cart both below and at your threshold. If you use a shipping zone, test addresses inside and outside it.
@@ -33,7 +33,10 @@ The English language file defines the module title, quote label and shopping-car
 ## Upgrade an existing copy
 
 1. Record your existing settings and back up the installed plugin files.
-2. Upload the ZIP's three storefront files to their matching paths, replacing the previous copies as applicable. Copy the v1.0.3 manifest as described above. Remove only the old v1.0.2 manifest if present. Leave the module installed to preserve settings.
+2. During maintenance, upload zc_plugins and install or upgrade to v1.0.3 in Plugin Manager. Keep the shipping module installed. Before reopening the store, move these three legacy files out of the store root if present to avoid duplicate loading:
+   - `includes/modules/shipping/freeshippingprooptions.php`
+   - `includes/languages/english/modules/shipping/lang.freeshippingprooptions.php`
+   - `includes/classes/observers/auto.free_shipping_pro_options.php`
 3. Visit **Modules > Shipping** and reload it once. The first request adds any missing settings. The next request loads those values for editing. Keep the module installed to preserve your settings.
 4. Review **Match configured triggers**, **Count virtual products toward free shipping**, and the category and product lists. The default is **Any**, virtual products count in mixed carts, and the optional shopping-cart message is off.
 
@@ -73,14 +76,7 @@ Offer free shipping alongside paid methods based on qualifying merchandise subto
 
 ## Remove the module
 
-In **Modules > Shipping**, select the PRO module and click **Remove**. Then delete the files listed below if you want to remove the code. To stop offering the method while keeping the settings, disable the module instead.
-
-- `includes/modules/shipping/freeshippingprooptions.php`
-- `includes/languages/english/modules/shipping/lang.freeshippingprooptions.php`
-- `includes/classes/observers/auto.free_shipping_pro_options.php`
-- `zc_plugins/FreeShippingPROOptions/v1.0.3/manifest.php`
-
-Remove any older FreeShippingPROOptions manifests you installed and delete empty plugin folders only.
+To keep settings, disable the shipping method in Modules > Shipping and leave the plugin enabled. For full removal, remove the shipping method first, then uninstall in Plugin Manager and delete only the FreeShippingPROOptions plugin directory.
 
 Install and upgrade use Zen Cart's existing configuration table. Removal clears the module's own configuration keys. The plugin creates no tables and makes no schema changes.
 
@@ -88,7 +84,7 @@ Install and upgrade use Zen Cart's existing configuration table. Removal clears 
 
 ### 1.0.3
 
-Leaves final coupon validation to Zen Cart during checkout_process. On 2.2.3 this lets checkout request confirmation of a revised total if a coupon expires or reaches its limit. Earlier shipping quotes still calculate discounts when enabled. Zen Cart may remove invalid coupons during estimates.
+Moves all runtime files into the versioned plugin directory. Leaves final coupon validation to Zen Cart during checkout_process. On 2.2.3 this lets checkout request confirmation of a revised total if a coupon expires or reaches its limit. Earlier shipping quotes still calculate discounts when enabled. Zen Cart may remove invalid coupons during estimates.
 
 Adds 2.2.0 to the compatibility list and distinguishes the PRO shipping title from the stock option. No SQL changes or reinstall required.
 

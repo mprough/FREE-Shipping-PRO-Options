@@ -30,7 +30,7 @@ class zcObserverFreeShippingProOptions extends base
             return;
         }
 
-        require_once DIR_FS_CATALOG . 'includes/modules/shipping/freeshippingprooptions.php';
+        require_once dirname(__DIR__, 2) . '/modules/shipping/freeshippingprooptions.php';
         $module = new freeshippingprooptions();
         $remaining = $module->getRemainingSubtotal();
         if ($remaining > 0) {
