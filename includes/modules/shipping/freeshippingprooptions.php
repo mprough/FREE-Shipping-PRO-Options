@@ -5,7 +5,7 @@
  * @copyright Portions Copyright 2003 osCommerce
  * @license http://www.zen-cart.com/license/2_0.txt GNU Public License V2.0
  * @copyright Copyright 2026 PRO-Webs, Inc.
- * @version 1.0.2
+ * @version 1.0.3
  */
 use Zencart\FileSystem\FileSystem;
 use Zencart\ResourceLoaders\ModuleFinder;
@@ -16,7 +16,7 @@ if (!defined('IS_ADMIN_FLAG')) {
 
 class freeshippingprooptions extends ZenShipping
 {
-    public const VERSION = '1.0.2';
+    public const VERSION = '1.0.3';
 
     private float $remainingSubtotal = 0.0;
 
@@ -233,7 +233,13 @@ class freeshippingprooptions extends ZenShipping
 
     protected function getMerchandiseCouponDiscount($qualifyingCart): float
     {
-        global $installedPlugins, $languageLoader, $order;
+        global $current_page_base, $installedPlugins, $languageLoader, $order;
+
+        // Only the core coupon instance can signal that the shopper must reconfirm.
+        // A temporary instance could clear the coupon and discard the abort flag.
+        if (isset($current_page_base) && $current_page_base === FILENAME_CHECKOUT_PROCESS) {
+            return 0.0;
+        }
 
         if (!defined('MODULE_ORDER_TOTAL_INSTALLED')
             || !in_array('ot_coupon.php', explode(';', MODULE_ORDER_TOTAL_INSTALLED), true)) {
