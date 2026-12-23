@@ -13,8 +13,9 @@ Version: 1.0.4
 ## Compatibility
 
 - **Zen Cart 2.1.0 and 2.1.1** with PHP 8.0 through 8.3.
-- **Zen Cart 2.2.0, 2.2.1, 2.2.2 and 2.2.3** with PHP 8.2 through 8.5.
-- Standard checkout tested with PHP 8.2 on each listed Zen Cart version. PHP 8.6 is outside the stated support range.
+- **Zen Cart 2.2.0, 2.2.1 and 2.2.2** with PHP 8.2 through 8.5.
+- **Zen Cart 2.2.3** with PHP 8.2 through 8.6.
+- Standard checkout tested with PHP 8.2 on each listed Zen Cart version. Zen Cart 2.2.3 also passed 32 standard checkout tests with PHP 8.6.1 using Responsive Classic and Bootstrap 3.8.0.
 
 Standard shipping module under Modules > Shipping. The ZIP includes the module, English language file, and optional shopping-cart observer.
 
