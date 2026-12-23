@@ -5,7 +5,7 @@
  * @copyright Portions Copyright 2003 osCommerce
  * @license http://www.zen-cart.com/license/2_0.txt GNU Public License V2.0
  * @copyright Copyright 2026 PRO-Webs, Inc.
- * @version 1.0.3
+ * @version 1.0.4
  */
 use Zencart\FileSystem\FileSystem;
 use Zencart\ResourceLoaders\ModuleFinder;
@@ -16,7 +16,7 @@ if (!defined('IS_ADMIN_FLAG')) {
 
 class freeshippingprooptions extends ZenShipping
 {
-    public const VERSION = '1.0.3';
+    public const VERSION = '1.0.4';
 
     private float $remainingSubtotal = 0.0;
 
@@ -112,7 +112,16 @@ class freeshippingprooptions extends ZenShipping
         $min = (float)MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TOTAL_MIN;
         $max = (float)MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TOTAL_MAX;
         $results = [];
-        if ($min != 0 || $max != 0) {
+        // The order needs the confirmed method's tax class. At final processing only
+        // core can validate coupons, so do not retest a discounted total at full price.
+        global $current_page_base;
+        $confirmedDiscountedMethod = ($current_page_base ?? '') === FILENAME_CHECKOUT_PROCESS
+            && ($_SESSION['shipping']['id'] ?? '') === $this->code . '_' . $this->code
+            && !empty($_SESSION['cc_id'])
+            && $this->setting('DISALLOW_COUPONS', 'False') === 'True';
+        if ($confirmedDiscountedMethod && ($min != 0 || $max != 0)) {
+            $results['total'] = true;
+        } elseif ($min != 0 || $max != 0) {
             $subtotal = $qualifyingCart->show_total();
             if (!empty($_SESSION['cc_id']) && $this->setting('DISALLOW_COUPONS', 'False') === 'True') {
                 global $currencies;
@@ -231,9 +240,37 @@ class freeshippingprooptions extends ZenShipping
         return false;
     }
 
+    // On 2.1.x using the shared loader here prevents order_total from loading
+    // ot_coupon later in the request. Read its definitions without marking it loaded.
+    private function prepareCouponLanguage(): bool
+    {
+        $required = ['MODULE_ORDER_TOTAL_COUPON_HEADER', 'MODULE_ORDER_TOTAL_COUPON_TITLE', 'MODULE_ORDER_TOTAL_COUPON_DESCRIPTION'];
+        $language = $_SESSION['language'] ?? 'english';
+        $languages = is_string($language) && preg_match('/^[a-zA-Z0-9_-]+$/D', $language)
+            ? array_unique([$language, 'english']) : ['english'];
+        foreach ($languages as $directory) {
+            if (count(array_filter($required, 'defined')) === count($required)) {
+                return true;
+            }
+            $file = DIR_FS_CATALOG . DIR_WS_LANGUAGES . $directory . '/modules/order_total/lang.ot_coupon.php';
+            if (!is_file($file)) {
+                continue;
+            }
+            $definitions = require $file;
+            if (is_array($definitions)) {
+                foreach ($definitions as $name => $value) {
+                    if (!defined($name)) {
+                        define($name, $value);
+                    }
+                }
+            }
+        }
+        return count(array_filter($required, 'defined')) === count($required);
+    }
+
     protected function getMerchandiseCouponDiscount($qualifyingCart): float
     {
-        global $current_page_base, $installedPlugins, $languageLoader, $order;
+        global $current_page_base, $installedPlugins, $order;
 
         // Only the core coupon instance can signal that the shopper must reconfirm.
         // A temporary instance could clear the coupon and discard the abort flag.
@@ -247,7 +284,7 @@ class freeshippingprooptions extends ZenShipping
         }
 
         if (!class_exists('ot_coupon', false)) {
-            if (!$languageLoader->loadModuleLanguageFile('ot_coupon.php', 'order_total')) {
+            if (!$this->prepareCouponLanguage()) {
                 return 0.0;
             }
             $finder = new ModuleFinder('order_total', new FileSystem());
@@ -409,8 +446,8 @@ class freeshippingprooptions extends ZenShipping
         $db->Execute("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_title, configuration_key, configuration_value, configuration_description, configuration_group_id, sort_order, date_added) VALUES ('Shipping Cost', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_COST', '0.00', 'Base charge for this shipping method. Use 0.00 for free shipping.', '6', '0', now())");
         $db->Execute("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_title, configuration_key, configuration_value, configuration_description, configuration_group_id, sort_order, date_added) VALUES ('Handling Fee', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_HANDLING', '0', 'Handling fee for this shipping method.', '6', '0', now())");
 
-        $db->Execute("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_title, configuration_key, configuration_value, configuration_description, configuration_group_id, sort_order, date_added) VALUES ('Total >=', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TOTAL_MIN', '0.00', 'Free Shipping when Total >=', '6', '0', now())");
-        $db->Execute("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_title, configuration_key, configuration_value, configuration_description, configuration_group_id, sort_order, date_added) VALUES ('Total <=', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TOTAL_MAX', '', 'Free Shipping when Total <=', '6', '0', now())");
+        $db->Execute("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_title, configuration_key, configuration_value, configuration_description, configuration_group_id, sort_order, date_added) VALUES ('Total >=', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TOTAL_MIN', '0.00', 'Free Shipping when Total >=. Enter numbers without thousands separators, e.g. 1000.00.', '6', '0', now())");
+        $db->Execute("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_title, configuration_key, configuration_value, configuration_description, configuration_group_id, sort_order, date_added) VALUES ('Total <=', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TOTAL_MAX', '', 'Free Shipping when Total <=. Enter numbers without thousands separators, e.g. 1000.00.', '6', '0', now())");
 
         $db->Execute("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_title, configuration_key, configuration_value, configuration_description, configuration_group_id, sort_order, date_added) VALUES ('Weight >=', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_WEIGHT_MIN', '', 'Free Shipping when Weight >=', '6', '0', now())");
         $db->Execute("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_title, configuration_key, configuration_value, configuration_description, configuration_group_id, sort_order, date_added) VALUES ('Weight <=', 'MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_WEIGHT_MAX', '', 'Free Shipping when Weight <=', '6', '0', now())");

@@ -1,11 +1,11 @@
 # FREE Shipping PRO Options for Zen Cart
 
-Version: 1.0.3
+Version: 1.0.4
 
 ## Installation
 
-1. Extract the ZIP and upload only the zc_plugins folder to your store root. Keep the complete zc_plugins/FreeShippingPROOptions/v1.0.3/ directory intact.
-2. In Admin > Modules > Plugin Manager, install and enable FREE Shipping PRO Options v1.0.3.
+1. Extract the ZIP and upload only the zc_plugins folder to your store root. Keep the complete zc_plugins/FreeShippingPROOptions/v1.0.4/ directory intact.
+2. In Admin > Modules > Plugin Manager, install and enable FREE Shipping PRO Options v1.0.4.
 3. In Zen Cart Admin, open **Modules > Shipping** and select **Free Shipping PRO Options**. Its internal code is `freeshippingprooptions`, and its settings include **Count virtual products toward free shipping**.
 4. Click **Install**. Configure at least one nonzero subtotal, weight, or item-count bound. For a free quote, set **Shipping Cost** and **Handling Fee** to zero.
 5. Save and test with a physical cart both below and at your threshold. If you use a shipping zone, test addresses inside and outside it.
@@ -14,7 +14,7 @@ Version: 1.0.3
 
 - **Zen Cart 2.1.0 and 2.1.1** with PHP 8.0 through 8.3.
 - **Zen Cart 2.2.0, 2.2.1, 2.2.2 and 2.2.3** with PHP 8.2 through 8.5.
-- The v1.0.1 shipping logic passed installation, configuration, threshold, coupon and category tests on Zen Cart 2.2.3. Compatibility with 2.1.1 is based on source review. PHP 8.6 has not been verified.
+- Standard checkout tested with PHP 8.2 on each listed Zen Cart version. PHP 8.6 is outside the stated support range.
 
 Standard shipping module under Modules > Shipping. The ZIP includes the module, English language file, and optional shopping-cart observer.
 
@@ -32,13 +32,14 @@ The English language file defines the module title, quote label and shopping-car
 
 ## Upgrade an existing copy
 
-1. Record your existing settings and back up the installed plugin files.
-2. During maintenance, upload zc_plugins and install or upgrade to v1.0.3 in Plugin Manager. Keep the shipping module installed. Before reopening the store, move these three legacy files out of the store root if present to avoid duplicate loading:
+1. Back up the database and plugin files. Keep the shipping module installed to preserve its settings. Put the store in maintenance mode.
+2. For v1.0.1 or v1.0.2, move these legacy files outside the store **before** installing or upgrading in Plugin Manager. Loading both observers causes an HTTP 500 on every storefront page, even during maintenance. Skip this step on a fully encapsulated v1.0.3 installation.
    - `includes/modules/shipping/freeshippingprooptions.php`
    - `includes/languages/english/modules/shipping/lang.freeshippingprooptions.php`
    - `includes/classes/observers/auto.free_shipping_pro_options.php`
-3. Visit **Modules > Shipping** and reload it once. The first request adds any missing settings. The next request loads those values for editing. Keep the module installed to preserve your settings.
-4. Review **Match configured triggers**, **Count virtual products toward free shipping**, and the category and product lists. The default is **Any**, virtual products count in mixed carts, and the optional shopping-cart message is off.
+3. **Do not open Modules > Shipping while these files are absent and the new plugin is inactive.** Zen Cart can drop the method from its installed list. Upload the new zc_plugins folder, then install or upgrade to v1.0.4 and enable it in Plugin Manager.
+4. Visit **Modules > Shipping** and reload it once. The first request adds any missing settings. The next request loads those values for editing. Keep the module installed to preserve your settings.
+5. Review **Match configured triggers**, **Count virtual products toward free shipping**, and the category and product lists. The default is **Any**, virtual products count in mixed carts, and the optional shopping-cart message is off. Check a shipping quote before reopening the store.
 
 The legacy **Category Number** and **Exclude Category Products** settings are still used. Existing coupon deduction preferences are preserved. The old setting key for coupon deduction remains in use for upgrade compatibility.
 
@@ -46,7 +47,7 @@ The legacy **Category Number** and **Exclude Category Products** settings are st
 
 Offer free shipping alongside paid methods based on qualifying merchandise subtotal, weight, or item count. You can also limit the offer to a shipping zone.
 
-- **Total >= / Total <=**. Inclusive bounds for the qualifying merchandise subtotal. Enter amounts in the store's base currency.
+- **Total >= / Total <=**. Inclusive bounds for the qualifying merchandise subtotal. Enter amounts in the store's base currency using a decimal point and no thousands separators. Use `1000.00`. A value of `1,000` is read as 1 and text can be read as zero.
 - **Weight >= / Weight <=**. Inclusive bounds for qualifying merchandise weight in the store's weight units.
 - **Item Count >= / Item Count <=**. Inclusive bounds for the qualifying cart quantity. For example, three units of one product count as three.
 - **Match configured triggers**. **Any** accepts one configured range. **All** requires every configured range to pass. Where a range has both bounds, both apply. Blank and zero bounds are inactive.
@@ -76,11 +77,16 @@ Offer free shipping alongside paid methods based on qualifying merchandise subto
 
 ## Remove the module
 
-To keep settings, disable the shipping method in Modules > Shipping and leave the plugin enabled. For full removal, remove the shipping method first, then uninstall in Plugin Manager and delete only the FreeShippingPROOptions plugin directory.
+To keep settings, disable the shipping method in Modules > Shipping and leave the plugin enabled. Disabling the plugin while its shipping method is installed can cause a missing language file message during checkout. To recover, enable the plugin and revisit Modules > Shipping. For full removal, remove the shipping method first, then uninstall in Plugin Manager and delete only the FreeShippingPROOptions plugin directory.
 
-Install and upgrade use Zen Cart's existing configuration table. Removal clears the module's own configuration keys. The plugin creates no tables and makes no schema changes.
+Install and upgrade use Zen Cart's existing configuration table. Both Remove and Plugin Manager uninstall clear the module settings. Uninstall also removes its entry from the installed shipping list. Do not uninstall during an upgrade. The plugin creates no tables and makes no schema changes.
 
 ## Change history
+
+### 1.0.4
+
+Keeps coupons visible on the payment and confirmation pages in Zen Cart 2.1.x, including when another shipping method is selected. Preserves shipping tax when a coupon brings the subtotal within the maximum. Zen Cart retains control of final coupon validation. Updates legacy upgrade steps, clarifies amount formats and removes leftover shipping settings on Plugin Manager uninstall. No manual SQL patch or shipping module reinstall required.
+
 
 ### 1.0.3
 
