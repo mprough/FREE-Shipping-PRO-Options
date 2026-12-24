@@ -6,6 +6,8 @@ if (PHP_SAPI !== 'cli') {
 }
 
 const IS_ADMIN_FLAG = false;
+const FILENAME_CHECKOUT_PAYMENT = 'checkout_payment';
+const FILENAME_CHECKOUT_CONFIRMATION = 'checkout_confirmation';
 const FILENAME_CHECKOUT_PROCESS = 'checkout_process';
 const MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TOTAL_MIN = 0;
 const MODULE_SHIPPING_FREESHIPPINGPROOPTIONS_TOTAL_MAX = 60;
@@ -34,7 +36,7 @@ function checkResult($ok, $name)
     }
 }
 
-require dirname(__DIR__) . '/zc_plugins/FreeShippingPROOptions/v1.0.4/catalog/includes/modules/shipping/freeshippingprooptions.php';
+require dirname(__DIR__) . '/zc_plugins/FreeShippingPROOptions/v1.0.5/catalog/includes/modules/shipping/freeshippingprooptions.php';
 
 class ShippingProbe extends freeshippingprooptions
 {
@@ -76,8 +78,14 @@ $cart->contents = [];
 checkResult(!$shipping->eligible(), 'Empty cart');
 $cart->contents = [1 => []];
 unset($_SESSION['cc_id']);
-checkResult(!$shipping->eligible(), 'No coupon');
-$current_page_base = 'checkout_payment';
+foreach (['checkout_payment', 'checkout_confirmation', 'checkout_process'] as $current_page_base) {
+    checkResult($shipping->eligible(), 'Keep tax after coupon removal on ' . $current_page_base);
+    $_SESSION['cc_id'] = 1;
+    checkResult($shipping->eligible(), 'Keep tax with coupon on ' . $current_page_base);
+    unset($_SESSION['cc_id']);
+}
+$current_page_base = 'checkout_shipping';
+checkResult(!$shipping->eligible(), 'Recheck total on shipping page');
 foreach ([59.99, 60, 60.01, 80] as $amount) {
     $cart->value = $amount;
     checkResult($shipping->eligible() === ($amount <= 60), 'Maximum ' . $amount);
